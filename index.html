@@ -3,528 +3,654 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#111827" />
-  <title>現場答題舉牌器｜O / X / A / B / C / D</title>
-  <!-- 載入 Tailwind CSS 進行響應式排版 -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 載入輕量純前端 QRCode 產生器，依據當前實際網址動態繪製 -->
+  <title>現場答題舉牌器 & 應援跑馬燈</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- 載入清晰粗體字型確保遠距離辨識度 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-
   <style>
-    /* 全域與防誤觸設定 */
+    :root {
+      --bg-dark: #111827;
+      --card-bg: #1f2937;
+      --text-light: #f9fafb;
+      --text-muted: #9ca3af;
+      --color-o: #16a34a;
+      --color-x: #dc2626;
+      --color-a: #dc2626;
+      --color-b: #2563eb;
+      --color-c: #eab308;
+      --color-d: #16a34a;
+    }
+
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-      -webkit-user-select: none;
     }
 
     html, body {
-      margin: 0;
-      padding: 0;
       width: 100%;
-      height: 100%;
-      min-height: 100dvh;
-      font-family: 'Inter', 'Noto Sans TC', sans-serif;
-      background-color: #0f172a;
-      color: #f8fafc;
-      overflow-x: hidden;
+      min-height: 100%;
+      background-color: var(--bg-dark);
+      color: var(--text-light);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
     }
 
-    /* 主選單按鈕按壓回饋 */
-    .option-btn {
-      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s ease, box-shadow 0.15s ease;
-      touch-action: manipulation;
+    /* 主選單容器 */
+    .menu-container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
 
-    .option-btn:active {
-      transform: scale(0.95);
-      filter: brightness(0.92);
+    header {
+      text-align: center;
+      padding-top: 4px;
     }
 
-    /* 滿版舉牌模式樣式：支援 100dvh 確保手機瀏覽器網址列不影響居中 */
-    #placard-screen {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      z-index: 50;
-      display: none;
+    header h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .section-card {
+      background-color: var(--card-bg);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #e5e7eb;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-title span.badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #d1d5db;
+    }
+
+    /* O/X 與 A/B/C/D 按鈕網格 */
+    .grid-ox {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .grid-abcd {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (orientation: landscape) {
+      .grid-abcd {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .sign-btn {
+      border: none;
+      border-radius: 14px;
+      height: 84px;
+      font-size: 2.5rem;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      overflow: hidden;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+      transition: transform 0.08s ease;
     }
 
-    #placard-screen.active {
+    .sign-btn:active {
+      transform: scale(0.96);
+    }
+
+    .sign-btn small {
+      font-size: 0.75rem;
+      font-weight: 600;
+      opacity: 0.9;
+      margin-top: -4px;
+    }
+
+    .btn-o { background-color: var(--color-o); }
+    .btn-x { background-color: var(--color-x); }
+    .btn-a { background-color: var(--color-a); }
+    .btn-b { background-color: var(--color-b); }
+    .btn-c { background-color: var(--color-c); color: #111827; }
+    .btn-d { background-color: var(--color-d); }
+
+    /* 應援跑馬燈設定區 */
+    .marquee-form {
       display: flex;
-      animation: popIn 0.14s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      flex-direction: column;
+      gap: 12px;
     }
 
-    @keyframes popIn {
+    .text-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #374151;
+      background-color: #111827;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 600;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .text-input:focus {
+      outline: 2px solid #3b82f6;
+      border-color: transparent;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: #374151;
+      color: #f3f4f6;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip:active {
+      background: #4b5563;
+    }
+
+    .control-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .color-options {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .color-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+      box-shadow: 0 0 0 2px #111827;
+    }
+
+    .mode-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background-color: #111827;
+      color: #ffffff;
+      border: 1px solid #374151;
+      font-size: 0.88rem;
+    }
+
+    .launch-marquee-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+    }
+
+    .launch-marquee-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* 底部 QR Code 按鈕 */
+    .qr-trigger-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #374151;
+      background-color: transparent;
+      color: #d1d5db;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 全螢幕舉牌模式 */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .fullscreen-overlay.active {
+      display: flex;
+    }
+
+    .big-letter {
+      font-weight: 900;
+      line-height: 1;
+      font-size: min(72vw, 72vh);
+      text-align: center;
+    }
+
+    /* 全螢幕跑馬燈文字 */
+    .marquee-track {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .marquee-text {
+      display: inline-block;
+      font-weight: 900;
+      font-size: 52vh;
+      line-height: 1.1;
+      padding-left: 100vw;
+      animation: scroll-left 7s linear infinite;
+    }
+
+    .marquee-text.static-mode {
+      padding-left: 0;
+      animation: none;
+      width: 100%;
+      text-align: center;
+      white-space: normal;
+      word-break: break-word;
+      padding: 0 5vw;
+      font-size: min(26vw, 42vh);
+    }
+
+    @keyframes scroll-left {
       0% {
-        opacity: 0.75;
-        transform: scale(0.97);
+        transform: translateX(0%);
       }
       100% {
-        opacity: 1;
-        transform: scale(1);
+        transform: translateX(-100%);
       }
     }
 
-    /* 超大字體動態縮放：無論直向或橫向皆依據較短邊 (vmin) 滿版顯示且不裁切 */
-    #placard-letter {
-      font-family: 'Inter', sans-serif;
-      font-weight: 900;
-      font-size: 72vmin;
-      line-height: 1;
-      letter-spacing: -0.03em;
-      text-align: center;
+    .tap-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.35);
+      color: rgba(255, 255, 255, 0.85);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
       pointer-events: none;
     }
 
-    /* 橫向模式微調，讓橫屏舉起時字母視覺更飽滿 */
-    @media (orientation: landscape) {
-      #placard-letter {
-        font-size: 76vmin;
-      }
+    /* QR Code 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 10000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
     }
 
-    /* QR Code 容器置中白底確保掃描成功率 */
-    #qrcode-container img,
-    #qrcode-container canvas {
-      margin: 0 auto;
-      display: block;
-      max-width: 100%;
-      height: auto;
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      color: #111827;
+      border-radius: 20px;
+      padding: 24px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .modal-card h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .modal-card p {
+      font-size: 0.82rem;
+      color: #4b5563;
+      margin-bottom: 16px;
+    }
+
+    #qrcode-box {
+      display: flex;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+
+    .url-preview {
+      font-size: 0.72rem;
+      color: #6b7280;
+      word-break: break-all;
+      background: #f3f4f6;
+      padding: 8px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .close-modal-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #111827;
+      color: #ffffff;
+      font-weight: 700;
+      cursor: pointer;
     }
   </style>
 </head>
-<body class="flex flex-col justify-between min-h-[100dvh] bg-slate-900 text-slate-50">
+<body>
 
-  <!-- ==================== 1. 主選單畫面 ==================== -->
-  <main id="menu-screen" class="flex-1 flex flex-col justify-between w-full max-w-3xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
-    
-    <!-- 頂部標題區 -->
-    <header class="text-center pt-1 pb-2 sm:pb-4">
-      <h1 class="text-2xl sm:text-3xl font-black tracking-wide text-white">
-        現場答題舉牌器
-      </h1>
-      <p class="text-xs sm:text-sm text-slate-300 mt-1 font-medium">
-        點選選項即全螢幕顯示，再點螢幕任意處返回
-      </p>
+  <div class="menu-container">
+    <header>
+      <h1>現場答題舉牌器</h1>
+      <p>點擊按鈕即全螢幕顯示 · 手機直橫向皆可使用</p>
     </header>
 
-    <!-- 選項按鈕主體區（直向垂直堆疊、橫向並排自適應） -->
-    <div class="flex-1 flex flex-col landscape:flex-row gap-4 sm:gap-5 my-2 justify-center">
-      
-      <!-- 是非題區：O / X -->
-      <section class="flex flex-col flex-1 landscape:flex-[2] bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-lg">
-        <div class="flex items-center justify-between mb-2 px-1">
-          <span class="text-xs sm:text-sm font-bold tracking-wider text-slate-300 uppercase">是非題</span>
-          <span class="text-[11px] text-slate-400">O 圈 ／ X 叉</span>
-        </div>
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-[115px] sm:min-h-[140px]">
-          <!-- O 按鈕：高飽和鮮綠色 #00B853 -->
-          <button
-            type="button"
-            onclick="showPlacard('O', '#00B853', '#FFFFFF')"
-            aria-label="選擇 O（圈）"
-            style="background-color: #00B853; color: #FFFFFF;"
-            class="option-btn rounded-2xl flex flex-col items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">O</span>
-          </button>
-
-          <!-- X 按鈕：高飽和鮮紅色 #E52521 -->
-          <button
-            type="button"
-            onclick="showPlacard('X', '#E52521', '#FFFFFF')"
-            aria-label="選擇 X（叉）"
-            style="background-color: #E52521; color: #FFFFFF;"
-            class="option-btn rounded-2xl flex flex-col items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">X</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- 選擇題區：A / B / C / D -->
-      <section class="flex flex-col flex-[1.6] landscape:flex-[3] bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-lg">
-        <div class="flex items-center justify-between mb-2 px-1">
-          <span class="text-xs sm:text-sm font-bold tracking-wider text-slate-300 uppercase">選擇題</span>
-          <span class="text-[11px] text-slate-400">A / B / C / D</span>
-        </div>
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-[210px] sm:min-h-[240px] landscape:min-h-[140px]">
-          <!-- A 按鈕：鮮紅色 #E52521 -->
-          <button
-            type="button"
-            onclick="showPlacard('A', '#E52521', '#FFFFFF')"
-            aria-label="選擇 A"
-            style="background-color: #E52521; color: #FFFFFF;"
-            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">A</span>
-          </button>
-
-          <!-- B 按鈕：寶藍色 #1565C0 -->
-          <button
-            type="button"
-            onclick="showPlacard('B', '#1565C0', '#FFFFFF')"
-            aria-label="選擇 B"
-            style="background-color: #1565C0; color: #FFFFFF;"
-            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">B</span>
-          </button>
-
-          <!-- C 按鈕：亮琥珀黃色 #F9A825，搭配深黑字 #111827 確保遠距高對比 -->
-          <button
-            type="button"
-            onclick="showPlacard('C', '#F9A825', '#111827')"
-            aria-label="選擇 C"
-            style="background-color: #F9A825; color: #111827;"
-            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-black/10 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">C</span>
-          </button>
-
-          <!-- D 按鈕：鮮綠色 #00B853 -->
-          <button
-            type="button"
-            onclick="showPlacard('D', '#00B853', '#FFFFFF')"
-            aria-label="選擇 D"
-            style="background-color: #00B853; color: #FFFFFF;"
-            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
-          >
-            <span class="text-5xl sm:text-6xl font-black leading-none">D</span>
-          </button>
-        </div>
-      </section>
-
-    </div>
-
-    <!-- 底部輔助工具列：QR Code 分享與螢幕恆亮狀態 -->
-    <footer class="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-      <!-- 螢幕恆亮狀態指示 -->
-      <div id="wakelock-status" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/70">
-        <span id="wakelock-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-        <span id="wakelock-text">螢幕恆亮：舉牌時自動啟用</span>
+    <!-- 是非題 O / X -->
+    <section class="section-card">
+      <div class="section-title">
+        <span>是非題舉牌</span>
+        <span class="badge">O / X</span>
       </div>
-
-      <!-- 產生／查看本頁 QR Code 按鈕 -->
-      <button
-        type="button"
-        onclick="openQrModal()"
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 font-medium border border-slate-600/80 transition cursor-pointer"
-      >
-        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2zm-2-2h2v2h-2v-2z" />
-        </svg>
-        <span>產生／查看本頁 QR Code</span>
-      </button>
-    </footer>
-  </main>
-
-  <!-- ==================== 2. 滿版純色＋超大字舉牌畫面 ==================== -->
-  <div
-    id="placard-screen"
-    onclick="hidePlacard()"
-    role="button"
-    tabindex="0"
-    aria-label="點擊螢幕任意處返回選單"
-  >
-    <!-- 中央超大粗體字母 -->
-    <div id="placard-letter">O</div>
-
-    <!-- 底部低干擾半透明返回提示 -->
-    <div
-      id="placard-hint"
-      class="fixed bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium tracking-wide pointer-events-none whitespace-nowrap"
-    >
-      點擊螢幕任意處返回選單
-    </div>
-  </div>
-
-  <!-- ==================== 3. 分享本頁 QR Code 彈窗 ==================== -->
-  <div
-    id="qr-modal"
-    onclick="closeQrModalOnBackdrop(event)"
-    class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-  >
-    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 text-center shadow-2xl relative">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-base font-bold text-white">掃描開啟現場答題舉牌器</h2>
-        <button
-          type="button"
-          onclick="closeQrModal()"
-          aria-label="關閉視窗"
-          class="w-8 h-8 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition"
-        >
-          ✕
+      <div class="grid-ox">
+        <button class="sign-btn btn-o" onclick="showCard('O', '#16a34a', '#ffffff')">
+          O
+          <small>綠色</small>
+        </button>
+        <button class="sign-btn btn-x" onclick="showCard('X', '#dc2626', '#ffffff')">
+          X
+          <small>紅色</small>
         </button>
       </div>
+    </section>
 
-      <p class="text-xs text-slate-300 mb-4">
-        請參加者使用手機相機掃描下方條碼，免安裝 APP 即可直接舉牌作答
-      </p>
-
-      <!-- 動態生成的 QR Code 白色卡片區 -->
-      <div class="bg-white p-4 rounded-2xl inline-block mx-auto shadow-inner">
-        <div id="qrcode-container" class="w-48 h-48 flex items-center justify-center"></div>
+    <!-- 選擇題 A / B / C / D -->
+    <section class="section-card">
+      <div class="section-title">
+        <span>選擇題舉牌</span>
+        <span class="badge">A / B / C / D</span>
       </div>
+      <div class="grid-abcd">
+        <button class="sign-btn btn-a" onclick="showCard('A', '#dc2626', '#ffffff')">
+          A
+          <small>紅色</small>
+        </button>
+        <button class="sign-btn btn-b" onclick="showCard('B', '#2563eb', '#ffffff')">
+          B
+          <small>藍色</small>
+        </button>
+        <button class="sign-btn btn-c" onclick="showCard('C', '#eab308', '#111827')">
+          C
+          <small>黃色</small>
+        </button>
+        <button class="sign-btn btn-d" onclick="showCard('D', '#16a34a', '#ffffff')">
+          D
+          <small>綠色</small>
+        </button>
+      </div>
+    </section>
 
-      <!-- 顯示當前網址與複製按鈕 -->
-      <div class="mt-4">
-        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-2">
-          <input
-            id="share-url-input"
-            type="text"
-            readonly
-            class="bg-transparent text-xs text-slate-300 w-full focus:outline-none truncate px-1"
-          />
-          <button
-            type="button"
-            onclick="copyCurrentUrl()"
-            id="copy-url-btn"
-            class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold transition"
-          >
-            複製網址
-          </button>
+    <!-- 應援跑馬燈 -->
+    <section class="section-card">
+      <div class="section-title">
+        <span>現場應援跑馬燈</span>
+        <span class="badge">直／橫向自適應</span>
+      </div>
+      <div class="marquee-form">
+        <input
+          type="text"
+          id="marqueeInput"
+          class="text-input"
+          value="加油！第一名！"
+          placeholder="輸入應援文字（例：抽中大獎！）"
+          maxlength="30"
+        />
+
+        <div class="preset-chips">
+          <button type="button" class="chip" onclick="setPresetText('加油！第一名！')">加油！第一名！</button>
+          <button type="button" class="chip" onclick="setPresetText('我們這組最棒！')">我們這組最棒！</button>
+          <button type="button" class="chip" onclick="setPresetText('老闆加碼！')">老闆加碼！</button>
+          <button type="button" class="chip" onclick="setPresetText('大獎抽我！')">大獎抽我！</button>
         </div>
-        <!-- 自訂訊息提示條（取代 alert） -->
-        <p id="copy-feedback" class="text-xs text-emerald-400 font-medium mt-2 h-4 opacity-0 transition-opacity duration-200">
-          已複製網址到剪貼簿！
-        </p>
+
+        <div class="control-row">
+          <div class="control-group">
+            <label>背景純色</label>
+            <div class="color-options" id="bgColorPicker">
+              <button type="button" class="color-dot active" style="background:#111827;" data-bg="#111827" data-fg="#facc15" onclick="selectBg(this)"></button>
+              <button type="button" class="color-dot" style="background:#dc2626;" data-bg="#dc2626" data-fg="#ffffff" onclick="selectBg(this)"></button>
+              <button type="button" class="color-dot" style="background:#2563eb;" data-bg="#2563eb" data-fg="#ffffff" onclick="selectBg(this)"></button>
+              <button type="button" class="color-dot" style="background:#16a34a;" data-bg="#16a34a" data-fg="#ffffff" onclick="selectBg(this)"></button>
+              <button type="button" class="color-dot" style="background:#eab308;" data-bg="#eab308" data-fg="#111827" onclick="selectBg(this)"></button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>顯示模式</label>
+            <select id="marqueeMode" class="mode-select">
+              <option value="scroll">滾動跑馬燈（標準）</option>
+              <option value="fast">快速滾動跑馬燈</option>
+              <option value="static">靜止滿版大字報</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="launch-marquee-btn" onclick="showMarquee()">
+          啟動全螢幕應援跑馬燈
+        </button>
       </div>
+    </section>
+
+    <!-- 分享 QR Code -->
+    <button type="button" class="qr-trigger-btn" onclick="openQrModal()">
+      產生 / 查看本頁 QR Code（供現場掃描）
+    </button>
+  </div>
+
+  <!-- 全螢幕顯示層 -->
+  <div id="fullscreenOverlay" class="fullscreen-overlay" onclick="hideFullscreen()">
+    <div id="fullscreenContent"></div>
+    <div class="tap-hint">點擊螢幕任意處返回</div>
+  </div>
+
+  <!-- QR Code 彈窗 -->
+  <div id="qrModal" class="modal-backdrop" onclick="closeQrModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h2>掃描開啟舉牌器</h2>
+      <p>免安裝 APP，打開網頁即可舉牌與應援</p>
+      <div id="qrcode-box"></div>
+      <div id="urlPreview" class="url-preview"></div>
+      <button type="button" class="close-modal-btn" onclick="closeQrModal()">關閉</button>
     </div>
   </div>
 
-  <!-- ==================== 核心邏輯腳本 ==================== -->
   <script>
-    const placardScreen = document.getElementById('placard-screen');
-    const placardLetter = document.getElementById('placard-letter');
-    const placardHint = document.getElementById('placard-hint');
-    const qrModal = document.getElementById('qr-modal');
-    const qrcodeContainer = document.getElementById('qrcode-container');
-    const shareUrlInput = document.getElementById('share-url-input');
-    const copyFeedback = document.getElementById('copy-feedback');
-    const wakeLockDot = document.getElementById('wakelock-dot');
-    const wakeLockText = document.getElementById('wakelock-text');
+    let wakeLock = null;
+    let selectedBg = '#111827';
+    let selectedFg = '#facc15';
 
-    let wakeLockSentinel = null;
-    let isPlacardActive = false;
-    let qrGenerated = false;
-
-    /**
-     * 啟動 Screen Wake Lock API，防止手機在舉牌時自動變暗或鎖定
-     */
+    // 防止手機在舉牌時自動暗屏休眠
     async function requestWakeLock() {
-      if (!('wakeLock' in navigator)) {
-        updateWakeLockUI('unsupported');
-        return;
-      }
       try {
-        wakeLockSentinel = await navigator.wakeLock.request('screen');
-        updateWakeLockUI('active');
-
-        wakeLockSentinel.addEventListener('release', () => {
-          if (!isPlacardActive) {
-            updateWakeLockUI('standby');
-          }
-        });
-      } catch (err) {
-        // 部分瀏覽器在低電量模式或特定條件下可能拒絕 Wake Lock
-        updateWakeLockUI('standby');
-      }
-    }
-
-    /**
-     * 釋放螢幕恆亮鎖定
-     */
-    async function releaseWakeLock() {
-      if (wakeLockSentinel !== null) {
-        try {
-          await wakeLockSentinel.release();
-          wakeLockSentinel = null;
-        } catch (err) {
-          // 忽略已釋放的錯誤
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
         }
-      }
-      updateWakeLockUI('standby');
-    }
-
-    /**
-     * 更新底部螢幕恆亮狀態顯示
-     */
-    function updateWakeLockUI(state) {
-      if (state === 'active') {
-        wakeLockDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        wakeLockText.textContent = '螢幕恆亮：已啟動中';
-      } else if (state === 'unsupported') {
-        wakeLockDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        wakeLockText.textContent = '螢幕恆亮：請手動調長手機休眠';
-      } else {
-        wakeLockDot.className = 'w-2 h-2 rounded-full bg-slate-500';
-        wakeLockText.textContent = '螢幕恆亮：舉牌時自動啟用';
+      } catch (err) {
+        // 忽略不支援或省電模式限制
       }
     }
 
-    // 當頁面從背景切回前景且正在舉牌模式時，重新申請 Wake Lock
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && isPlacardActive) {
-        requestWakeLock();
+    function releaseWakeLock() {
+      if (wakeLock !== null) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
       }
-    });
+    }
 
-    /**
-     * 切換至滿版純色＋超大字舉牌模式
-     * @param {string} label - 顯示字元 (O, X, A, B, C, D)
-     * @param {string} bgColor - 背景純色 HEX
-     * @param {string} textColor - 文字顏色 HEX
-     */
-    function showPlacard(label, bgColor, textColor) {
-      isPlacardActive = true;
+    // 顯示單一字母純色舉牌
+    function showCard(letter, bgColor, textColor) {
+      const overlay = document.getElementById('fullscreenOverlay');
+      const content = document.getElementById('fullscreenContent');
 
-      placardScreen.style.backgroundColor = bgColor;
-      placardLetter.textContent = label;
-      placardLetter.style.color = textColor;
+      overlay.style.backgroundColor = bgColor;
+      overlay.style.color = textColor;
+      content.className = 'big-letter';
+      content.textContent = letter;
 
-      // 依據底色深淺微調底部返回提示字顏色，確保不搶眼但可辨識
-      if (textColor === '#111827') {
-        placardHint.style.color = 'rgba(17, 24, 39, 0.55)';
-        placardHint.style.backgroundColor = 'rgba(255, 255, 255, 0.22)';
-      } else {
-        placardHint.style.color = 'rgba(255, 255, 255, 0.65)';
-        placardHint.style.backgroundColor = 'rgba(0, 0, 0, 0.18)';
-      }
-
-      // 同步變更手機瀏覽器狀態列主題色，視覺更一體化
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', bgColor);
-
-      placardScreen.classList.add('active');
+      overlay.classList.add('active');
       requestWakeLock();
     }
 
-    /**
-     * 退出滿版舉牌模式，返回主選單
-     */
-    function hidePlacard() {
-      isPlacardActive = false;
-      placardScreen.classList.remove('active');
+    // 快捷填入應援詞
+    function setPresetText(text) {
+      document.getElementById('marqueeInput').value = text;
+    }
 
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', '#0f172a');
+    // 選擇跑馬燈背景色
+    function selectBg(el) {
+      document.querySelectorAll('#bgColorPicker .color-dot').forEach(dot => {
+        dot.classList.remove('active');
+      });
+      el.classList.add('active');
+      selectedBg = el.getAttribute('data-bg');
+      selectedFg = el.getAttribute('data-fg');
+    }
 
+    // 顯示全螢幕應援跑馬燈
+    function showMarquee() {
+      const inputVal = document.getElementById('marqueeInput').value.trim() || '加油！第一名！';
+      const mode = document.getElementById('marqueeMode').value;
+      const overlay = document.getElementById('fullscreenOverlay');
+      const content = document.getElementById('fullscreenContent');
+
+      overlay.style.backgroundColor = selectedBg;
+      overlay.style.color = selectedFg;
+      content.className = 'marquee-track';
+
+      const textEl = document.createElement('div');
+      textEl.className = 'marquee-text';
+      textEl.textContent = inputVal;
+
+      if (mode === 'static') {
+        textEl.classList.add('static-mode');
+      } else if (mode === 'fast') {
+        textEl.style.animationDuration = '4s';
+      } else {
+        textEl.style.animationDuration = '7s';
+      }
+
+      content.innerHTML = '';
+      content.appendChild(textEl);
+
+      overlay.classList.add('active');
+      requestWakeLock();
+    }
+
+    // 關閉全螢幕
+    function hideFullscreen() {
+      const overlay = document.getElementById('fullscreenOverlay');
+      overlay.classList.remove('active');
       releaseWakeLock();
     }
 
-    // 支援鍵盤快捷鍵（方便電腦投影測試或外接遙控器操作）
-    document.addEventListener('keydown', (e) => {
-      if (!qrModal.classList.contains('hidden')) {
-        if (e.key === 'Escape') closeQrModal();
-        return;
-      }
-
-      if (isPlacardActive) {
-        hidePlacard();
-        return;
-      }
-
-      const key = e.key.toUpperCase();
-      const map = {
-        'O': ['#00B853', '#FFFFFF'],
-        'X': ['#E52521', '#FFFFFF'],
-        'A': ['#E52521', '#FFFFFF'],
-        'B': ['#1565C0', '#FFFFFF'],
-        'C': ['#F9A825', '#111827'],
-        'D': ['#00B853', '#FFFFFF']
-      };
-      if (map[key]) {
-        showPlacard(key, map[key][0], map[key][1]);
-      }
-    });
-
-    /**
-     * 開啟 QR Code 分享彈窗並依據當前網址動態繪製
-     */
+    // 開啟 QR Code 視窗
+    let qrGenerated = false;
     function openQrModal() {
+      const modal = document.getElementById('qrModal');
       const currentUrl = window.location.href;
-      shareUrlInput.value = currentUrl;
+      document.getElementById('urlPreview').textContent = currentUrl;
 
       if (!qrGenerated) {
-        qrcodeContainer.innerHTML = '';
-        try {
-          new QRCode(qrcodeContainer, {
-            text: currentUrl,
-            width: 192,
-            height: 192,
-            colorDark: '#0f172a',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
-          });
-          qrGenerated = true;
-        } catch (err) {
-          qrcodeContainer.innerHTML = '<p class="text-xs text-slate-600 p-4">無法產生條碼，請直接複製下方網址分享</p>';
-        }
+        const box = document.getElementById('qrcode-box');
+        box.innerHTML = '';
+        new QRCode(box, {
+          text: currentUrl,
+          width: 210,
+          height: 210,
+          colorDark: '#111827',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+        qrGenerated = true;
       }
 
-      qrModal.classList.remove('hidden');
-      qrModal.classList.add('flex');
+      modal.classList.add('active');
     }
 
-    /**
-     * 關閉 QR Code 彈窗
-     */
     function closeQrModal() {
-      qrModal.classList.add('hidden');
-      qrModal.classList.remove('flex');
+      document.getElementById('qrModal').classList.remove('active');
     }
 
-    /**
-     * 點擊彈窗外部遮罩時關閉
-     */
-    function closeQrModalOnBackdrop(event) {
-      if (event.target === qrModal) {
+    // 支援按手機返回鍵關閉全螢幕
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        hideFullscreen();
         closeQrModal();
       }
-    }
-
-    /**
-     * 一鍵複製當前網址（使用 execCommand 確保在各種嵌入式或手機環境皆可運作）
-     */
-    function copyCurrentUrl() {
-      shareUrlInput.select();
-      shareUrlInput.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showCopySuccess();
-      } catch (err) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(shareUrlInput.value).then(showCopySuccess);
-        }
-      }
-    }
-
-    function showCopySuccess() {
-      copyFeedback.classList.remove('opacity-0');
-      setTimeout(() => {
-        copyFeedback.classList.add('opacity-0');
-      }, 2200);
-    }
-
-    // 初始化檢查瀏覽器是否支援 Wake Lock
-    if (!('wakeLock' in navigator)) {
-      updateWakeLockUI('unsupported');
-    }
+    });
   </script>
 </body>
 </html>
