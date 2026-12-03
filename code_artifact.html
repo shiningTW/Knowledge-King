@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111827" />
+  <title>現場答題舉牌器｜O / X / A / B / C / D</title>
+  <!-- 載入 Tailwind CSS 進行響應式排版 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入輕量純前端 QRCode 產生器，依據當前實際網址動態繪製 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- 載入清晰粗體字型確保遠距離辨識度 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* 全域與防誤觸設定 */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    /* 主選單按鈕按壓回饋 */
+    .option-btn {
+      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s ease, box-shadow 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .option-btn:active {
+      transform: scale(0.95);
+      filter: brightness(0.92);
+    }
+
+    /* 滿版舉牌模式樣式：支援 100dvh 確保手機瀏覽器網址列不影響居中 */
+    #placard-screen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      overflow: hidden;
+    }
+
+    #placard-screen.active {
+      display: flex;
+      animation: popIn 0.14s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% {
+        opacity: 0.75;
+        transform: scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* 超大字體動態縮放：無論直向或橫向皆依據較短邊 (vmin) 滿版顯示且不裁切 */
+    #placard-letter {
+      font-family: 'Inter', sans-serif;
+      font-weight: 900;
+      font-size: 72vmin;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* 橫向模式微調，讓橫屏舉起時字母視覺更飽滿 */
+    @media (orientation: landscape) {
+      #placard-letter {
+        font-size: 76vmin;
+      }
+    }
+
+    /* QR Code 容器置中白底確保掃描成功率 */
+    #qrcode-container img,
+    #qrcode-container canvas {
+      margin: 0 auto;
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between min-h-[100dvh] bg-slate-900 text-slate-50">
+
+  <!-- ==================== 1. 主選單畫面 ==================== -->
+  <main id="menu-screen" class="flex-1 flex flex-col justify-between w-full max-w-3xl mx-auto px-4 py-4 sm:px-6 sm:py-6">
+    
+    <!-- 頂部標題區 -->
+    <header class="text-center pt-1 pb-2 sm:pb-4">
+      <h1 class="text-2xl sm:text-3xl font-black tracking-wide text-white">
+        現場答題舉牌器
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 mt-1 font-medium">
+        點選選項即全螢幕顯示，再點螢幕任意處返回
+      </p>
+    </header>
+
+    <!-- 選項按鈕主體區（直向垂直堆疊、橫向並排自適應） -->
+    <div class="flex-1 flex flex-col landscape:flex-row gap-4 sm:gap-5 my-2 justify-center">
+      
+      <!-- 是非題區：O / X -->
+      <section class="flex flex-col flex-1 landscape:flex-[2] bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-xs sm:text-sm font-bold tracking-wider text-slate-300 uppercase">是非題</span>
+          <span class="text-[11px] text-slate-400">O 圈 ／ X 叉</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-[115px] sm:min-h-[140px]">
+          <!-- O 按鈕：高飽和鮮綠色 #00B853 -->
+          <button
+            type="button"
+            onclick="showPlacard('O', '#00B853', '#FFFFFF')"
+            aria-label="選擇 O（圈）"
+            style="background-color: #00B853; color: #FFFFFF;"
+            class="option-btn rounded-2xl flex flex-col items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">O</span>
+          </button>
+
+          <!-- X 按鈕：高飽和鮮紅色 #E52521 -->
+          <button
+            type="button"
+            onclick="showPlacard('X', '#E52521', '#FFFFFF')"
+            aria-label="選擇 X（叉）"
+            style="background-color: #E52521; color: #FFFFFF;"
+            class="option-btn rounded-2xl flex flex-col items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">X</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 選擇題區：A / B / C / D -->
+      <section class="flex flex-col flex-[1.6] landscape:flex-[3] bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-xs sm:text-sm font-bold tracking-wider text-slate-300 uppercase">選擇題</span>
+          <span class="text-[11px] text-slate-400">A / B / C / D</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 flex-1 min-h-[210px] sm:min-h-[240px] landscape:min-h-[140px]">
+          <!-- A 按鈕：鮮紅色 #E52521 -->
+          <button
+            type="button"
+            onclick="showPlacard('A', '#E52521', '#FFFFFF')"
+            aria-label="選擇 A"
+            style="background-color: #E52521; color: #FFFFFF;"
+            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">A</span>
+          </button>
+
+          <!-- B 按鈕：寶藍色 #1565C0 -->
+          <button
+            type="button"
+            onclick="showPlacard('B', '#1565C0', '#FFFFFF')"
+            aria-label="選擇 B"
+            style="background-color: #1565C0; color: #FFFFFF;"
+            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">B</span>
+          </button>
+
+          <!-- C 按鈕：亮琥珀黃色 #F9A825，搭配深黑字 #111827 確保遠距高對比 -->
+          <button
+            type="button"
+            onclick="showPlacard('C', '#F9A825', '#111827')"
+            aria-label="選擇 C"
+            style="background-color: #F9A825; color: #111827;"
+            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-black/10 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">C</span>
+          </button>
+
+          <!-- D 按鈕：鮮綠色 #00B853 -->
+          <button
+            type="button"
+            onclick="showPlacard('D', '#00B853', '#FFFFFF')"
+            aria-label="選擇 D"
+            style="background-color: #00B853; color: #FFFFFF;"
+            class="option-btn rounded-2xl flex items-center justify-center shadow-md shadow-black/30 border-2 border-white/15 focus:outline-none"
+          >
+            <span class="text-5xl sm:text-6xl font-black leading-none">D</span>
+          </button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 底部輔助工具列：QR Code 分享與螢幕恆亮狀態 -->
+    <footer class="pt-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <!-- 螢幕恆亮狀態指示 -->
+      <div id="wakelock-status" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/70">
+        <span id="wakelock-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span id="wakelock-text">螢幕恆亮：舉牌時自動啟用</span>
+      </div>
+
+      <!-- 產生／查看本頁 QR Code 按鈕 -->
+      <button
+        type="button"
+        onclick="openQrModal()"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 font-medium border border-slate-600/80 transition cursor-pointer"
+      >
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h6v6H3V3zm12 0h6v6h-6V3zM3 15h6v6H3v-6zm12 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2zm-2-2h2v2h-2v-2z" />
+        </svg>
+        <span>產生／查看本頁 QR Code</span>
+      </button>
+    </footer>
+  </main>
+
+  <!-- ==================== 2. 滿版純色＋超大字舉牌畫面 ==================== -->
+  <div
+    id="placard-screen"
+    onclick="hidePlacard()"
+    role="button"
+    tabindex="0"
+    aria-label="點擊螢幕任意處返回選單"
+  >
+    <!-- 中央超大粗體字母 -->
+    <div id="placard-letter">O</div>
+
+    <!-- 底部低干擾半透明返回提示 -->
+    <div
+      id="placard-hint"
+      class="fixed bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium tracking-wide pointer-events-none whitespace-nowrap"
+    >
+      點擊螢幕任意處返回選單
+    </div>
+  </div>
+
+  <!-- ==================== 3. 分享本頁 QR Code 彈窗 ==================== -->
+  <div
+    id="qr-modal"
+    onclick="closeQrModalOnBackdrop(event)"
+    class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+  >
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 text-center shadow-2xl relative">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-white">掃描開啟現場答題舉牌器</h2>
+        <button
+          type="button"
+          onclick="closeQrModal()"
+          aria-label="關閉視窗"
+          class="w-8 h-8 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-300 mb-4">
+        請參加者使用手機相機掃描下方條碼，免安裝 APP 即可直接舉牌作答
+      </p>
+
+      <!-- 動態生成的 QR Code 白色卡片區 -->
+      <div class="bg-white p-4 rounded-2xl inline-block mx-auto shadow-inner">
+        <div id="qrcode-container" class="w-48 h-48 flex items-center justify-center"></div>
+      </div>
+
+      <!-- 顯示當前網址與複製按鈕 -->
+      <div class="mt-4">
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-2">
+          <input
+            id="share-url-input"
+            type="text"
+            readonly
+            class="bg-transparent text-xs text-slate-300 w-full focus:outline-none truncate px-1"
+          />
+          <button
+            type="button"
+            onclick="copyCurrentUrl()"
+            id="copy-url-btn"
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold transition"
+          >
+            複製網址
+          </button>
+        </div>
+        <!-- 自訂訊息提示條（取代 alert） -->
+        <p id="copy-feedback" class="text-xs text-emerald-400 font-medium mt-2 h-4 opacity-0 transition-opacity duration-200">
+          已複製網址到剪貼簿！
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 核心邏輯腳本 ==================== -->
+  <script>
+    const placardScreen = document.getElementById('placard-screen');
+    const placardLetter = document.getElementById('placard-letter');
+    const placardHint = document.getElementById('placard-hint');
+    const qrModal = document.getElementById('qr-modal');
+    const qrcodeContainer = document.getElementById('qrcode-container');
+    const shareUrlInput = document.getElementById('share-url-input');
+    const copyFeedback = document.getElementById('copy-feedback');
+    const wakeLockDot = document.getElementById('wakelock-dot');
+    const wakeLockText = document.getElementById('wakelock-text');
+
+    let wakeLockSentinel = null;
+    let isPlacardActive = false;
+    let qrGenerated = false;
+
+    /**
+     * 啟動 Screen Wake Lock API，防止手機在舉牌時自動變暗或鎖定
+     */
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        updateWakeLockUI('unsupported');
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        updateWakeLockUI('active');
+
+        wakeLockSentinel.addEventListener('release', () => {
+          if (!isPlacardActive) {
+            updateWakeLockUI('standby');
+          }
+        });
+      } catch (err) {
+        // 部分瀏覽器在低電量模式或特定條件下可能拒絕 Wake Lock
+        updateWakeLockUI('standby');
+      }
+    }
+
+    /**
+     * 釋放螢幕恆亮鎖定
+     */
+    async function releaseWakeLock() {
+      if (wakeLockSentinel !== null) {
+        try {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        } catch (err) {
+          // 忽略已釋放的錯誤
+        }
+      }
+      updateWakeLockUI('standby');
+    }
+
+    /**
+     * 更新底部螢幕恆亮狀態顯示
+     */
+    function updateWakeLockUI(state) {
+      if (state === 'active') {
+        wakeLockDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        wakeLockText.textContent = '螢幕恆亮：已啟動中';
+      } else if (state === 'unsupported') {
+        wakeLockDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        wakeLockText.textContent = '螢幕恆亮：請手動調長手機休眠';
+      } else {
+        wakeLockDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        wakeLockText.textContent = '螢幕恆亮：舉牌時自動啟用';
+      }
+    }
+
+    // 當頁面從背景切回前景且正在舉牌模式時，重新申請 Wake Lock
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isPlacardActive) {
+        requestWakeLock();
+      }
+    });
+
+    /**
+     * 切換至滿版純色＋超大字舉牌模式
+     * @param {string} label - 顯示字元 (O, X, A, B, C, D)
+     * @param {string} bgColor - 背景純色 HEX
+     * @param {string} textColor - 文字顏色 HEX
+     */
+    function showPlacard(label, bgColor, textColor) {
+      isPlacardActive = true;
+
+      placardScreen.style.backgroundColor = bgColor;
+      placardLetter.textContent = label;
+      placardLetter.style.color = textColor;
+
+      // 依據底色深淺微調底部返回提示字顏色，確保不搶眼但可辨識
+      if (textColor === '#111827') {
+        placardHint.style.color = 'rgba(17, 24, 39, 0.55)';
+        placardHint.style.backgroundColor = 'rgba(255, 255, 255, 0.22)';
+      } else {
+        placardHint.style.color = 'rgba(255, 255, 255, 0.65)';
+        placardHint.style.backgroundColor = 'rgba(0, 0, 0, 0.18)';
+      }
+
+      // 同步變更手機瀏覽器狀態列主題色，視覺更一體化
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', bgColor);
+
+      placardScreen.classList.add('active');
+      requestWakeLock();
+    }
+
+    /**
+     * 退出滿版舉牌模式，返回主選單
+     */
+    function hidePlacard() {
+      isPlacardActive = false;
+      placardScreen.classList.remove('active');
+
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', '#0f172a');
+
+      releaseWakeLock();
+    }
+
+    // 支援鍵盤快捷鍵（方便電腦投影測試或外接遙控器操作）
+    document.addEventListener('keydown', (e) => {
+      if (!qrModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') closeQrModal();
+        return;
+      }
+
+      if (isPlacardActive) {
+        hidePlacard();
+        return;
+      }
+
+      const key = e.key.toUpperCase();
+      const map = {
+        'O': ['#00B853', '#FFFFFF'],
+        'X': ['#E52521', '#FFFFFF'],
+        'A': ['#E52521', '#FFFFFF'],
+        'B': ['#1565C0', '#FFFFFF'],
+        'C': ['#F9A825', '#111827'],
+        'D': ['#00B853', '#FFFFFF']
+      };
+      if (map[key]) {
+        showPlacard(key, map[key][0], map[key][1]);
+      }
+    });
+
+    /**
+     * 開啟 QR Code 分享彈窗並依據當前網址動態繪製
+     */
+    function openQrModal() {
+      const currentUrl = window.location.href;
+      shareUrlInput.value = currentUrl;
+
+      if (!qrGenerated) {
+        qrcodeContainer.innerHTML = '';
+        try {
+          new QRCode(qrcodeContainer, {
+            text: currentUrl,
+            width: 192,
+            height: 192,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          qrGenerated = true;
+        } catch (err) {
+          qrcodeContainer.innerHTML = '<p class="text-xs text-slate-600 p-4">無法產生條碼，請直接複製下方網址分享</p>';
+        }
+      }
+
+      qrModal.classList.remove('hidden');
+      qrModal.classList.add('flex');
+    }
+
+    /**
+     * 關閉 QR Code 彈窗
+     */
+    function closeQrModal() {
+      qrModal.classList.add('hidden');
+      qrModal.classList.remove('flex');
+    }
+
+    /**
+     * 點擊彈窗外部遮罩時關閉
+     */
+    function closeQrModalOnBackdrop(event) {
+      if (event.target === qrModal) {
+        closeQrModal();
+      }
+    }
+
+    /**
+     * 一鍵複製當前網址（使用 execCommand 確保在各種嵌入式或手機環境皆可運作）
+     */
+    function copyCurrentUrl() {
+      shareUrlInput.select();
+      shareUrlInput.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showCopySuccess();
+      } catch (err) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrlInput.value).then(showCopySuccess);
+        }
+      }
+    }
+
+    function showCopySuccess() {
+      copyFeedback.classList.remove('opacity-0');
+      setTimeout(() => {
+        copyFeedback.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    // 初始化檢查瀏覽器是否支援 Wake Lock
+    if (!('wakeLock' in navigator)) {
+      updateWakeLockUI('unsupported');
+    }
+  </script>
+</body>
+</html>
