@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>現場答題舉牌器 & 應援跑馬燈</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -29,17 +29,50 @@
 
     html, body {
       width: 100%;
-      min-height: 100%;
+      min-height: 100dvh;
       background-color: var(--bg-dark);
       color: var(--text-light);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    /* LINE 內建瀏覽器提示橫幅 */
+    .line-banner {
+      display: none;
+      background: linear-gradient(90deg, #06c755, #059669);
+      color: #ffffff;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .line-banner.visible {
+      display: flex;
+    }
+
+    .line-banner span {
+      line-height: 1.35;
+      font-weight: 600;
+    }
+
+    .open-ext-btn {
+      flex-shrink: 0;
+      background: #ffffff;
+      color: #065f46;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
     }
 
     /* 主選單容器 */
     .menu-container {
       max-width: 720px;
       margin: 0 auto;
-      padding: 16px 16px 32px;
+      padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 18px;
@@ -260,16 +293,21 @@
       cursor: pointer;
     }
 
-    /* 全螢幕舉牌模式 */
+    /* 全螢幕舉牌模式（針對內建瀏覽器使用 100dvh 填滿可視高度） */
     .fullscreen-overlay {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
       z-index: 9999;
       display: none;
       align-items: center;
       justify-content: center;
       overflow: hidden;
       cursor: pointer;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
 
     .fullscreen-overlay.active {
@@ -279,7 +317,7 @@
     .big-letter {
       font-weight: 900;
       line-height: 1;
-      font-size: min(72vw, 72vh);
+      font-size: min(72vw, 72dvh);
       text-align: center;
     }
 
@@ -296,7 +334,7 @@
     .marquee-text {
       display: inline-block;
       font-weight: 900;
-      font-size: 52vh;
+      font-size: 52dvh;
       line-height: 1.1;
       padding-left: 100vw;
       animation: scroll-left 7s linear infinite;
@@ -310,7 +348,7 @@
       white-space: normal;
       word-break: break-word;
       padding: 0 5vw;
-      font-size: min(26vw, 42vh);
+      font-size: min(26vw, 42dvh);
     }
 
     @keyframes scroll-left {
@@ -324,7 +362,7 @@
 
     .tap-hint {
       position: fixed;
-      bottom: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       background: rgba(0, 0, 0, 0.35);
@@ -333,6 +371,7 @@
       border-radius: 999px;
       font-size: 0.78rem;
       pointer-events: none;
+      white-space: nowrap;
     }
 
     /* QR Code 彈窗 */
@@ -403,6 +442,12 @@
 </head>
 <body>
 
+  <!-- 偵測到 LINE 內建瀏覽器時顯示外開建議 -->
+  <div id="lineBanner" class="line-banner">
+    <span>目前使用 LINE 瀏覽器，建議改用預設瀏覽器以獲得更大滿版畫面</span>
+    <button type="button" class="open-ext-btn" onclick="openInExternalBrowser()">外部開啟</button>
+  </div>
+
   <div class="menu-container">
     <header>
       <h1>現場答題舉牌器</h1>
@@ -472,7 +517,7 @@
         <div class="preset-chips">
           <button type="button" class="chip" onclick="setPresetText('加油！第一名！')">加油！第一名！</button>
           <button type="button" class="chip" onclick="setPresetText('我們這組最棒！')">我們這組最棒！</button>
-          <button type="button" class="chip" onclick="setPresetText('老闆加碼！')">董事長加碼！</button>
+          <button type="button" class="chip" onclick="setPresetText('老闆加碼！')">老闆加碼！</button>
           <button type="button" class="chip" onclick="setPresetText('大獎抽我！')">大獎抽我！</button>
         </div>
 
@@ -531,6 +576,21 @@
     let wakeLock = null;
     let selectedBg = '#111827';
     let selectedFg = '#facc15';
+
+    // 偵測是否為 LINE 內建瀏覽器
+    (function detectLineBrowser() {
+      const ua = navigator.userAgent || '';
+      if (/Line\//i.test(ua)) {
+        document.getElementById('lineBanner').classList.add('visible');
+      }
+    })();
+
+    // 透過 LINE 支援的參數引導跳出至系統預設外部瀏覽器
+    function openInExternalBrowser() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('openExternalBrowser', '1');
+      window.location.href = url.toString();
+    }
 
     // 防止手機在舉牌時自動暗屏休眠
     async function requestWakeLock() {
@@ -616,18 +676,21 @@
       releaseWakeLock();
     }
 
-    // 開啟 QR Code 視窗
+    // 開啟 QR Code 視窗（自動帶入 openExternalBrowser=1，讓從 LINE 掃描時優先用預設瀏覽器開啟）
     let qrGenerated = false;
     function openQrModal() {
       const modal = document.getElementById('qrModal');
-      const currentUrl = window.location.href;
-      document.getElementById('urlPreview').textContent = currentUrl;
+      const shareUrlObj = new URL(window.location.href);
+      shareUrlObj.searchParams.set('openExternalBrowser', '1');
+      const shareUrl = shareUrlObj.toString();
+
+      document.getElementById('urlPreview').textContent = shareUrl;
 
       if (!qrGenerated) {
         const box = document.getElementById('qrcode-box');
         box.innerHTML = '';
         new QRCode(box, {
-          text: currentUrl,
+          text: shareUrl,
           width: 210,
           height: 210,
           colorDark: '#111827',
